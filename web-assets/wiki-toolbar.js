@@ -12,8 +12,7 @@
 
   const switcher = document.createElement("select");
   switcher.className = "wiki-switcher";
-  switcher.title = "切换 Wiki";
-  switcher.setAttribute("aria-label", switcher.title);
+  switcher.setAttribute("aria-label", "切换 Wiki");
   for (const site of sites) {
     const selected = site === current;
     switcher.add(new Option(site.name, site.url, selected, selected));
@@ -27,13 +26,16 @@
   headerTitle.before(switcher);
 
   const header = headerTitle.closest(".md-header");
+  for (const control of header.querySelectorAll('.md-search [title], [for="__search"][title]')) {
+    control.removeAttribute("title");
+  }
   const tooltip = document.createElement("div");
   tooltip.className = "wiki-toolbar-tooltip";
   tooltip.hidden = true;
   tooltip.setAttribute("aria-hidden", "true");
   document.body.append(tooltip);
 
-  const controls = ".wiki-switcher, .wiki-toolbar-icon, .wiki-sidebar-controls button, .md-header__button[title], .md-source";
+  const controls = ".wiki-toolbar-icon, .wiki-sidebar-controls button, .md-header__button[title]:not([for='__search']), .md-source";
   let active;
 
   function show(control) {
