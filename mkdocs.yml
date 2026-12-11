@@ -20,6 +20,9 @@ nav:
   - Arm 平台安全:
       - Arm Platform Security Boot Guide 概要: arm security/Arm_Platform_Security_Boot_Guide_Overview.md
       - 典型攻击行为与 PSG 防护: arm security/Attack_Behaviors.md
+  - RISC-V 安全启动:
+      - RISC-V Secure Boot 架构与 Arm PSG 机制映射: arm security/RISC-V-Secure-Boot-Architecture-Mapping.md
+      - N300 Secure Boot 设计参考: arm security/N300-Secure-Boot-Design-Reference.md
   - 设计讨论: 设计讨论.md
 
 theme:
