@@ -1,0 +1,64 @@
+site_name: Security Boot Wiki
+site_description: MCU 与 SoC 安全启动知识库
+site_url: https://max1808-dev.github.io/security-boot-wiki/
+repo_url: https://github.com/max1808-dev/security-boot-wiki
+repo_name: max1808-dev/security-boot-wiki
+docs_dir: .wiki-docs
+
+hooks:
+  - scripts/export_wiki.py
+watch:
+  - 总览.md
+  - arm security
+  - web-assets
+
+nav:
+  - 总览: index.md
+  - Arm 平台安全:
+      - Arm Platform Security Boot Guide 概要: arm security/Arm_Platform_Security_Boot_Guide_Overview.md
+      - 典型攻击行为与 PSG 防护: arm security/Attack_Behaviors.md
+
+theme:
+  name: material
+  language: zh
+  palette:
+    - scheme: slate
+      primary: honker
+      accent: red
+      toggle:
+        icon: material/weather-sunny
+        name: 切换浅色模式
+    - scheme: default
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/weather-night
+        name: 切换深色模式
+  features:
+    - navigation.indexes
+    - navigation.top
+    - search.suggest
+    - content.code.copy
+
+plugins:
+  - search:
+      lang:
+        - zh
+        - en
+
+markdown_extensions:
+  - admonition
+  - tables
+  - attr_list
+  - toc:
+      permalink: true
+      slugify: !!python/name:markdown.extensions.toc.slugify_unicode
+  - pymdownx.highlight
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+
+extra_css:
+  - assets/wiki-style.css
