@@ -11,7 +11,7 @@ from markdown.extensions.toc import slugify_unicode
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / ".wiki-docs"
-PROJECT_DIRS = {"scripts", "site", "web-assets", "_private"}
+PROJECT_DIRS = {"scripts", "site", "web-assets", "_private", "overrides"}
 ATTACHMENTS = {".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".pdf"}
 WIKI_LINK = re.compile(r"(?<!\\)(!?)\[\[([^\]\n]+)\]\]")
 CODE = re.compile(
@@ -52,6 +52,12 @@ def wiki_files():
                 continue
             if path.suffix.lower() in ATTACHMENTS | {".md"}:
                 yield path.relative_to(ROOT)
+
+
+def on_page_content(html, page, config, files):
+    if page.file.src_uri == "index.md":
+        page.edit_url = config.repo_url.rstrip("/") + "/" + config.edit_uri + quote(HOME.as_posix())
+    return html
 
 
 def on_config(config):

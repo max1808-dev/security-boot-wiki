@@ -17,3 +17,7 @@ python -m mkdocs serve
 ## 发布
 
 在 GitHub 仓库的 **Settings → Pages** 中将发布来源设为 **GitHub Actions**。推送到 `main` 后会构建并发布站点。也可以在 Actions 中手动运行 **Publish Security Boot Wiki**。
+
+## 讨论与编辑
+
+文章右上角的编辑按钮打开本仓库对应的 Markdown 文件。设计议题集中在本仓库的 GitHub Discussions。文章评论复用 Waline 服务，并按包含 `/security-boot-wiki/` 前缀的页面路径存储。可通过 `WALINE_SERVER_URL` 指定独立评论服务。

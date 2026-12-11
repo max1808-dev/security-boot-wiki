@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+
+{% block extrahead %}
+  {{ super() }}
+  {% if page and page.file and config.extra.waline_server_url %}
+    <link rel="stylesheet" href="https://unpkg.com/@waline/client@v3/dist/waline.css">
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+  {{ super() }}
+  {% for title, icon in [
+    ("总览", "compass-outline"),
+    ("Arm 平台安全", "shield-lock-outline"),
+    ("设计讨论", "forum-outline")
+  ] %}
+    <template data-wiki-nav-section="{{ title }}">
+      <span class="wiki-nav-section-icon" aria-hidden="true">
+        {% include ".icons/material/" ~ icon ~ ".svg" %}
+      </span>
+    </template>
+  {% endfor %}
+  {% if page and page.file %}
+    <div class="wiki-document-actions">
+      <a href="{{ config.repo_url }}/discussions/new" title="新建设计讨论" aria-label="新建设计讨论">
+        {% include ".icons/material/file-plus-outline.svg" %}
+      </a>
+      {% if config.extra.waline_server_url %}
+        <a href="#page-feedback" title="跳到本页评论" aria-label="跳到本页评论">
+          {% include ".icons/material/comment-outline.svg" %}
+        </a>
+      {% endif %}
+    </div>
+    {% if config.extra.waline_server_url %}
+      {% include "page-feedback.html" %}
+    {% endif %}
+  {% endif %}
+{% endblock %}
+
+{% block footer %}
+  {{ super() }}
+  {% if page and page.file %}
+    <div class="wiki-visit-counter" aria-label="访问统计">
+      <span>域名浏览 <span id="busuanzi_value_site_pv">—</span> 次</span>
+      <span>本页浏览 <span id="busuanzi_value_page_pv">—</span> 次</span>
+    </div>
+    <script async src="https://busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script>
+  {% endif %}
+{% endblock %}
