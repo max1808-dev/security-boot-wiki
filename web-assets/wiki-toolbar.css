@@ -52,7 +52,8 @@
     padding: .25rem .35rem;
   }
 
-  .wiki-switcher option:is(:checked, :hover, :focus-visible) {
+  .wiki-switcher option:hover,
+  .wiki-switcher:not(:has(option:hover)) option:focus-visible {
     background: var(--wiki-picker-highlight-bg, #fff);
     color: var(--wiki-picker-highlight-fg, #222);
   }
