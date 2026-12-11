@@ -21,17 +21,12 @@
     </template>
   {% endfor %}
   {% if page and page.file %}
-    <div class="wiki-document-actions">
-      <select class="wiki-switcher" aria-label="切换 Wiki" title="切换 Wiki">
-        {% for wiki in config.extra.wiki_sites %}
-          <option value="{{ wiki.url | e }}"{% if wiki.url == config.site_url %} selected{% endif %}>{{ wiki.name | e }}</option>
-        {% endfor %}
-      </select>
-      <a href="{{ config.repo_url }}/discussions/new" title="新建设计讨论" aria-label="新建设计讨论">
+    <div class="wiki-document-actions" role="group" aria-label="文档操作">
+      <a class="wiki-toolbar-icon" href="{{ config.repo_url }}/discussions/new" title="新建设计讨论" aria-label="新建设计讨论">
         {% include ".icons/material/file-plus-outline.svg" %}
       </a>
       {% if config.extra.waline_server_url %}
-        <a href="#page-feedback" title="跳到本页评论" aria-label="跳到本页评论">
+        <a class="wiki-toolbar-icon" href="#page-feedback" title="跳到本页评论" aria-label="跳到本页评论">
           {% include ".icons/material/comment-outline.svg" %}
         </a>
       {% endif %}

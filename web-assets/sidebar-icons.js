@@ -72,15 +72,6 @@
   const palette = document.querySelector(".md-header .md-header__option");
   if (actions && palette) palette.before(actions);
 
-  const switcher = actions?.querySelector(".wiki-switcher");
-  const headerTitle = document.querySelector(".md-header .md-header__title");
-  if (switcher && headerTitle) headerTitle.before(switcher);
-  switcher?.addEventListener("change", () => {
-    const destination = switcher.value;
-    switcher.selectedIndex = Array.from(switcher.options).findIndex(option => option.defaultSelected);
-    window.location.assign(destination);
-  });
-
   const sectionIcons = new Map(
     Array.from(document.querySelectorAll("template[data-wiki-nav-section]"), template =>
       [template.dataset.wikiNavSection, template.content],
