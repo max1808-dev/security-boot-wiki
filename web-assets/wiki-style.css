@@ -38,20 +38,22 @@
 }
 
 .wiki-switcher {
+  flex: 0 0 auto;
+  max-inline-size: 40vw;
   margin-inline: .2rem;
   padding: .22rem .35rem;
   border: 1px solid currentColor;
   border-radius: .2rem;
-  color: inherit;
-  background: transparent;
+  color: var(--md-primary-bg-color);
+  background: var(--md-primary-fg-color);
   font: inherit;
   font-size: .65rem;
   cursor: pointer;
 }
 
 .wiki-switcher option {
-  color: var(--md-default-fg-color);
-  background: var(--md-default-bg-color);
+  color: inherit;
+  background: var(--md-primary-fg-color);
 }
 
 .wiki-switcher:focus-visible {
