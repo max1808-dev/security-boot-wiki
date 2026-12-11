@@ -73,3 +73,22 @@
   outline: 2px solid currentColor;
   outline-offset: 1px;
 }
+
+.md-header .wiki-sidebar-controls button[data-wiki-tooltip]::after {
+  content: none;
+}
+
+.wiki-toolbar-tooltip {
+  position: fixed;
+  z-index: 10;
+  max-inline-size: calc(100vw - 16px);
+  padding: .25rem .45rem;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: .25rem;
+  background: var(--md-default-bg-color);
+  color: var(--md-default-fg-color);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 20%);
+  font-size: .65rem;
+  line-height: 1.4;
+  pointer-events: none;
+}
