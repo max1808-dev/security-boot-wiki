@@ -17,16 +17,24 @@
 
 .wiki-switcher {
   flex: 0 0 auto;
-  max-inline-size: 40vw;
+  inline-size: min(8.4rem, 40vw);
   margin-inline: .2rem;
-  padding: .22rem .35rem;
-  border: 1px solid currentColor;
-  border-radius: .2rem;
+  padding: .28rem .45rem;
+  border: 1px solid color-mix(in srgb, currentColor 50%, transparent);
+  border-radius: .3rem;
   color: var(--md-primary-bg-color);
   background: var(--md-primary-fg-color);
   font: inherit;
   font-size: .65rem;
+  font-weight: 500;
+  text-align: start;
   cursor: pointer;
+  transition: background-color .18s ease, border-color .18s ease;
+}
+
+.wiki-switcher:hover {
+  border-color: currentColor;
+  background: color-mix(in srgb, var(--md-primary-fg-color), currentColor 8%);
 }
 
 .wiki-switcher option {
@@ -42,10 +50,21 @@
 
   .wiki-switcher::picker(select) {
     margin-block-start: .15rem;
-    border: 1px solid var(--md-primary-bg-color);
-    border-radius: .2rem;
+    border: 1px solid color-mix(in srgb, var(--md-primary-bg-color) 50%, transparent);
+    border-radius: .3rem;
     background: var(--md-primary-fg-color);
     color: var(--md-primary-bg-color);
+    box-shadow: 0 .2rem .6rem rgb(0 0 0 / 22%);
+    animation: wiki-picker-enter .16s ease-out;
+  }
+
+  .wiki-switcher::picker-icon {
+    color: inherit;
+    transition: transform .18s ease;
+  }
+
+  .wiki-switcher:open::picker-icon {
+    transform: rotate(180deg);
   }
 
   .wiki-switcher option {
@@ -56,6 +75,31 @@
   .wiki-switcher:not(:has(option:hover)) option:focus-visible {
     background: var(--wiki-picker-highlight-bg, #fff);
     color: var(--wiki-picker-highlight-fg, #222);
+  }
+}
+
+@keyframes wiki-picker-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-.2rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wiki-switcher {
+    transition: none;
+  }
+
+  .wiki-switcher::picker-icon {
+    transition: none;
+  }
+
+  .wiki-switcher::picker(select) {
+    animation: none;
   }
 }
 
