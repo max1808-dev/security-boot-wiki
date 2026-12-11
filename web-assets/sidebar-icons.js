@@ -73,17 +73,11 @@
   if (actions && palette) palette.before(actions);
 
   const switcher = actions?.querySelector(".wiki-switcher");
-  if (switcher) {
-    document.addEventListener("click", event => {
-      if (!switcher.contains(event.target)) switcher.open = false;
-    });
-    switcher.addEventListener("keydown", event => {
-      if (event.key === "Escape" && switcher.open) {
-        switcher.open = false;
-        switcher.querySelector("summary").focus();
-      }
-    });
-  }
+  switcher?.addEventListener("change", () => {
+    const destination = switcher.value;
+    switcher.selectedIndex = Array.from(switcher.options).findIndex(option => option.defaultSelected);
+    window.location.assign(destination);
+  });
 
   const sectionIcons = new Map(
     Array.from(document.querySelectorAll("template[data-wiki-nav-section]"), template =>
