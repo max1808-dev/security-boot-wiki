@@ -72,6 +72,19 @@
   const palette = document.querySelector(".md-header .md-header__option");
   if (actions && palette) palette.before(actions);
 
+  const switcher = actions?.querySelector(".wiki-switcher");
+  if (switcher) {
+    document.addEventListener("click", event => {
+      if (!switcher.contains(event.target)) switcher.open = false;
+    });
+    switcher.addEventListener("keydown", event => {
+      if (event.key === "Escape" && switcher.open) {
+        switcher.open = false;
+        switcher.querySelector("summary").focus();
+      }
+    });
+  }
+
   const sectionIcons = new Map(
     Array.from(document.querySelectorAll("template[data-wiki-nav-section]"), template =>
       [template.dataset.wikiNavSection, template.content],

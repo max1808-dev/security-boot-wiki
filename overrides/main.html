@@ -22,6 +22,14 @@
   {% endfor %}
   {% if page and page.file %}
     <div class="wiki-document-actions">
+      <details class="wiki-switcher">
+        <summary title="切换 Wiki" aria-label="切换 Wiki">Wiki</summary>
+        <ul>
+          {% for wiki in config.extra.wiki_sites %}
+            <li><a href="{{ wiki.url | e }}"{% if wiki.url == config.site_url %} aria-current="true"{% endif %}>{{ wiki.name | e }}</a></li>
+          {% endfor %}
+        </ul>
+      </details>
       <a href="{{ config.repo_url }}/discussions/new" title="新建设计讨论" aria-label="新建设计讨论">
         {% include ".icons/material/file-plus-outline.svg" %}
       </a>
