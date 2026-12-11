@@ -60,3 +60,7 @@
   outline: 2px solid currentColor;
   outline-offset: 2px;
 }
+
+.wiki-switcher + .md-header__title .md-header__topic:first-child {
+  visibility: hidden;
+}
