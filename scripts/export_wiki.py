@@ -62,7 +62,25 @@ def on_page_content(html, page, config, files):
 
 def on_config(config):
     export()
+    config.nav = directory_navigation(DOCS)
     return config
+
+
+def directory_navigation(directory):
+    pages = []
+    folders = []
+    for path in sorted(directory.iterdir(), key=lambda path: path.name.casefold()):
+        if path.is_dir():
+            children = directory_navigation(path)
+            if children:
+                folders.append({path.name: children})
+        elif path.suffix.lower() == ".md":
+            relative = path.relative_to(DOCS).as_posix()
+            if relative == "index.md":
+                pages.insert(0, {HOME.stem: relative})
+            else:
+                pages.append(relative)
+    return pages + folders
 
 
 def export():

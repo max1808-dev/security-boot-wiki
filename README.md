@@ -2,7 +2,7 @@
 
 [在线阅读](https://max1808-dev.github.io/security-boot-wiki/)
 
-用 Obsidian 打开仓库根目录。站点从 `总览.md` 和主题目录读取笔记，导出脚本会转换 Obsidian 双链和附件链接。在 `mkdocs.yml` 的 `nav` 中可以调整侧栏顺序。
+用 Obsidian 打开仓库根目录。站点从 `总览.md` 和主题目录读取笔记，导出脚本会转换 Obsidian 双链和附件链接。侧栏按笔记目录自动生成，保留目录名和层级。
 
 ## 本地预览
 
