@@ -12,8 +12,8 @@ watch:
   - 总览.md
   - 设计讨论.md
   - overrides
-  - arm security
-  - open titan
+  - Arm Security
+  - Open Titan
   - web-assets
 
 theme:
