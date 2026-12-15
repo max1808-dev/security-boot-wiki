@@ -24,6 +24,7 @@ nav:
       - RISC-V Secure Boot 架构与 Arm PSG 机制映射: arm security/RISC-V-Secure-Boot-Architecture-Mapping.md
       - N300 Secure Boot 设计参考: arm security/N300-Secure-Boot-Design-Reference.md
   - SoC 安全架构类型与设计策略: arm security/SoC-Security-Architecture-Types-and-Design-Strategy.md
+  - 单核 Secure Boot 架构调研与 N300 研究路线: arm security/Single_CPU_Secure_Boot_Architecture_Research.md
   - 设计讨论: 设计讨论.md
 
 theme:
