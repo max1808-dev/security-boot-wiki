@@ -13,6 +13,7 @@ watch:
   - 设计讨论.md
   - overrides
   - arm security
+  - open titan
   - web-assets
 
 nav:
@@ -25,6 +26,7 @@ nav:
       - N300 Secure Boot 设计参考: arm security/N300-Secure-Boot-Design-Reference.md
   - SoC 安全架构类型与设计策略: arm security/SoC-Security-Architecture-Types-and-Design-Strategy.md
   - 单核 Secure Boot 架构调研与 N300 研究路线: arm security/Single_CPU_Secure_Boot_Architecture_Research.md
+  - OpenTitan Boot ROM 整体架构: open titan/OpenTitan_Boot_ROM_Architecture_Overview.md
   - 设计讨论: 设计讨论.md
 
 theme:
