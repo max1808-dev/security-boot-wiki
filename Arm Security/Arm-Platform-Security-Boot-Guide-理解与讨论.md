@@ -1,7 +1,7 @@
 # Arm Platform Security Boot Guide：原文理解与讨论
 
 > **文档类型：** 技术研究 Wiki\
-> **版本：** draft 0.4\
+> **版本：** draft 0.8\
 > **日期：** 2026-12-16\
 > **原文：** Arm Platform Security Boot Guide，DEN 0072，1.1 Release 0，2020-07-30（`BOOT-PSG_1.1_REL.pdf`）\
 > **范围：** 只整理我们对该原文的理解、讨论、疑问和结论。以原文为依据，重点解释设计原因、工作机制及所防止的不安全行为。\
@@ -15,6 +15,10 @@
 | draft 0.2 | 2026-12-16 | 统一版本日期；补充单执行域/早期启动阶段下的 SPE 映射说明；显性化区分第 9、14、15 节中的规范要求与工程推演；加强第 10 节与第 13 节关于 eFlash 防回滚保护的串联；显式保留参考资料归档文件名。 |
 | draft 0.3 | 2026-12-16 | 按 Review 补全认证适用性、片外 XIP 限制、算法与并发要求、Figure 7–11 的职责和判断关系；补充 Manifest 失败路径、MAC、度量、更新政策及 Appendix A/B。 |
 | draft 0.4 | 2026-12-16 | 收口微调：补全第 8.2、14.2 节末尾的 `[讨论理解]` 证据标记；精简历史版本日期备注；统一 Mermaid 复杂节点引号兼容性格式。 |
+| draft 0.5 | 2026-12-16 | 新增第 13 章 SoC Hardware Architecture：Baseline、Passive Assisted、主导启动的 On-chip Assisted 硬件框图，以及硬件 Block 清单、访问安全边界和启动阶段软硬件分工；后续章节顺延。 |
+| draft 0.6 | 2026-12-16 | 第 13 章四张硬件框图统一标为“建议的硬件框图”，明确为基于 PSG 原文要求推导的参考设计，非 Arm 原版硬件框图。图的内容及其他章节保持不变。 |
+| draft 0.7 | 2026-12-16 | 修正 Signer ID、并发限制、Debug、防回滚及 eFlash 生命周期条款与交叉引用；区分 PSG 原文硬件设施和建议硬件框图；分别绘制片内、片外 Baseline，完善 HUK、Debug 及安全子系统软硬件边界，补充 PSG 与 TBSA 的研究范围区别。 |
+| draft 0.8 | 2026-12-16 | 收口修正：补充 Manifest 以完整公钥替代 Signer ID 的适用场景及公钥授权检查；统一 Cache Invalidate 的强制条件和软硬件职责。其他正文及框图不变。 |
 
 **证据标记：** `[规范要求]` 指原文强制或条件强制规则（`Rxx`）；`[原文说明]` 指信息性内容和推荐；`[讨论理解]` 指我们对设计原因的解释；`[示例]` 指为说明机制构造的情形。无独立规则 ID 的正文约束另行注明，不擅自编号。引用页码使用原文印刷页码。本文不代表任何实际产品已通过 PSG 合规评估。
 
@@ -377,7 +381,7 @@ flowchart TB
 | 原文主要字段 | 设计原因 |
 | --- | --- |
 | Manifest Format Version | 选择明确的解析版本 |
-| Signer ID | 识别授权签名者（单签名者时可省略） |
+| Signer ID | 若包含该字段，其值必须为签名者公钥的 Hash，用于识别签名密钥；设备软件仅支持一个镜像签名者时可省略（Table 2）。若设备未预置完整公钥，可在 Manifest 中包含完整公钥以替代 Signer ID（§3.5，p.23） |
 | Image Hash Algorithm | 指定摘要算法（固定单算法时可省略） |
 | Image Hash Value | 用认证摘要绑定实际镜像内容；镜像加密时 Hash 针对密文还是明文由实现定义，须与 §9 的认证顺序一致 |
 | Image Size | 明确数据范围并进行边界检查 |
@@ -388,6 +392,8 @@ flowchart TB
 | Manifest Signature | 对 Manifest 全部数据提供认证 |
 
 额外字段可表达载入地址、设备实例、依赖、压缩信息等；并不是每项都被原文固定为所有设备必需。
+
+`[讨论理解]` 完整公钥随 Manifest 提供不等于该公钥自动可信。设备仍须根据不可变 ROTPK／其摘要或已认证的委派授权核对候选公钥，之后才能使用它验证 Manifest 签名（§3.4、§3.7、§6；本文 §4.2、§6.3）。
 
 `[示例]` 某厂商同时提供型号 A 和型号 B 两款产品，且都由同一根信任链授权。若只验证固件签名，型号 A 可能会接受型号 B 的合法固件；若 Product Class 也在签名覆盖范围内，则设备可以进一步检查其适配关系。
 
@@ -466,7 +472,7 @@ flowchart TB
 | --- | --- | --- |
 | Secret Scrubbing（`R30_PSBG_EXEC`） | RAM、寄存器在交接后可能被下阶段访问 | 内存转交给不受原组件信任的对象前清除残留秘密 |
 | Trusted Memory（`R40_PSBG_EXEC`） | 在可被修改的内存中验签存在竞争条件 | SPE 镜像在可信内存中完成认证 |
-| Concurrency（`R50_PSBG_EXEC`） | 中断与不可信并发可能引起竞争 | 签名验证期间启动过程必须不可被中断，限制相应并发干扰 |
+| Concurrency（`R50_PSBG_EXEC`） | 中断与不可信并发可能引起竞争 | 签名验证期间启动过程必须不可被中断；§3.6.2 正文另要求镜像验证期间禁用并发执行 |
 | Security Violation（`R60_PSBG_EXEC`） | 验签或策略失败后若仍能执行则信任链失效 | 拒绝执行不合规组件 |
 | Secondary Processor（`R80_PSBG_EXEC`） | 另一个核可能在未认证代码上先开始执行 | 验证前保持复位/停止或等效可信等待入口 |
 | Isolation（`R85_PSBG_EXEC`） | 普通软件可能访问安全资源 | NSPE 启动前完成必要的内存及外设保护 |
@@ -478,7 +484,7 @@ flowchart TB
 | 干扰来源 | 安全职责 |
 | --- | --- |
 | 当前 CPU 的中断与异常 | `R50_PSBG_EXEC` 要求验签过程不可被中断；不能安全继续时拒绝执行 |
-| 其他 CPU | 限制并发执行，或处于受控等待状态 |
+| 其他 CPU | §3.6.2 正文：镜像验证期间禁用并发执行；其他 CPU 可保持复位、停止或不参与普通并发执行的可信等待状态（具体实现由平台定义） |
 | DMA 及其他外设 | `R95_PSBG_EXEC`：启用可用的 I/O 保护，限制独立 Master |
 | Debug | `R40_PSBG_BOOT`：Trusted Boot 启用时不能调试不可变 Bootloader |
 
@@ -580,19 +586,19 @@ flowchart TB
 
 | 原文允许或讨论的方案 | 优点 | 约束 |
 | --- | --- | --- |
-| 受保护片上 NVM（如 eFlash） | 容量灵活 | 只有可信启动软件可写，并保证不能回退（见 §13.1 eFlash 保护机制） |
+| 受保护片上 NVM（如 eFlash） | 容量灵活 | 只有可信启动软件可写，并保证不能回退（见 §14.1 eFlash 保护机制） |
 | OTP/eFuse | 可实现单调不可逆更新 | 计数编码、寿命、容量及读写保护需设计 |
 | Security Subsystem | 在安全子系统维护状态 | 片外子系统需与 SoC 密码绑定，防止被替换 |
 | 认证的片外版本表 + 片上计数器 | 用一个片上状态保护多个外部版本 | HUK 派生认证密钥防克隆；片上计数器防重放；不能自动防止外部存储被擦除 |
 
-`[讨论理解]` 双份 Flash/eFlash 记录和 CRC 可帮助处理掉电撕裂损坏，但不自动提供防恶意回滚。若使用片上 eFlash 存储单调计数器，除了在软件交接前锁定该区域的写权限（参考第 13.1 节 Internal Protection）外，还必须评估物理调试/外部擦除（External Protection 与 Disable Mass Erase）是否能把存储区清零重置。
+`[讨论理解]` 双份 Flash/eFlash 记录和 CRC 可帮助处理掉电撕裂损坏，但不自动提供防恶意回滚。若使用片上 eFlash 存储单调计数器，除了在软件交接前锁定该区域的写权限（参考第 14.1 节 Internal Protection）外，还必须评估物理调试/外部擦除（External Protection 与 Disable Mass Erase）是否能把存储区清零重置。
 
 ## 10.2 必须区分的规则
 
 | 原文规则 | 理解 |
 | --- | --- |
 | `R10_PSBG_ROLLBACK` | 只接受达到最低安全版本的候选镜像 |
-| `R20_PSBG_ROLLBACK` | 软件阶段不能降低其计数器 |
+| `R20_PSBG_ROLLBACK` | 各软件阶段不得降低自身对应的计数器；负责维护计数器完整性的可信固件可获得此限制的例外，但正常防回滚及授权重置仍须满足 R10、R30、R40、R70 等要求 |
 | `R30_PSBG_ROLLBACK` | 计数器必须位于符合保护约束的存储或安全子系统 |
 | `R40_PSBG_ROLLBACK` | 不得溢出回绕 |
 | `R50_PSBG_ROLLBACK` | SPE 验证计数器至少提供 64 个可用值；多阶段独立计数是推荐 |
@@ -793,9 +799,217 @@ flowchart TB
 
 `[讨论理解]` Baseline 不是不需要安全硬件，Assisted 也不是必须有第二颗通用 CPU。二者的核心差异在于哪些安全工作和资产交由 Security Subsystem 承担，及其是否掌握初始启动控制权。
 
-# 13. eFlash、Unlocking 与生命周期
+# 13. SoC Hardware Architecture：实现 Trusted Boot 需要哪些硬件 Block？
 
-## 13.1 为什么片上 eFlash 也可能不可信？
+前一章从启动流程解释四种架构，本章从 SoC 集成角度分析硬件组成、互连、访问边界和软硬件分工。
+
+**PSG 原文描述的硬件设施**
+
+`[原文说明]` §4.1（p.33）列出的 Baseline 最低安全硬件示例包括 Immutable Bootloader、Trusted RAM 和/或 Trusted External Memory Partitioning，以及可信外设（OTP Fuses、Entropy Source、Watchdog）。§4.2（pp.35–37）在此基础上引入 Security Subsystem。§2.1–2.2、§3.4、§3.6–3.7、§3.10–3.11 对安全能力及边界提出要求。
+
+`[讨论理解]` `[示例]` 以下五张图均为**建议的硬件框图**（Suggested Hardware Block Diagram），是基于 PSG 原文安全要求和架构示例进行的工程推导，并非 Arm 原文提供的硬件框图，也不是 Arm 规定的固定 IP 清单、总线协议或物理拓扑。一个 Block 表示一种硬件功能，多个功能可合并在同一 IP 中；CPU 执行的密码学软件不是独立硬件 IP。
+
+`[原文说明：§1.2]` PSG 假设读者了解 Trusted Base System Architecture（TBSA）；原文将 TBSA-M 对应微控制器，TBSA-A 对应应用处理器。PSG 讨论启动和更新的安全要求，并非完整 SoC 硬件 IP 规格；本 Wiki 未进一步审阅 TBSA 文档，不将 TBSA 的具体要求推定为 PSG 要求。
+
+## 13.1 Baseline：主 CPU 执行可信启动
+
+### 13.1.1 建议的硬件框图：从片内可信 Flash 启动（对应 Figure 7）
+
+```mermaid
+flowchart TB
+    subgraph SOC["SoC"]
+        CTRL["Reset / Boot Control"] --> CPU["主 CPU"]
+        J["Debug Port"] --> DBG["Debug / Lifecycle Control"]
+        DBG -->|"受控 CPU 调试"| CPU
+        CPU <-->|"取指与数据"| BUS["系统互连与资源访问保护"]
+        DBG -->|"如具备系统总线访问：受控事务"| BUS
+        DMA["其他 Master（若有）"] -->|"受限事务"| BUS
+        BUS <-->|"不可变代码取指"| ROM["Boot ROM / 永久锁定区域"]
+        BUS <-->|"工作数据"| RAM["Trusted SRAM"]
+        BUS <-->|"原位认证和取指"| FLASH["可信片内 XIP Flash / Controller"]
+        BUS <-->|"权限受控"| SEC["ROTPK / HUK / NV State 及可信外设"]
+    end
+```
+
+图解：这是 Figure 7 的一种建议实现。主 CPU 从不可变入口取指，可信固件通过互连读取片内 Flash 中的 SPE 与授权数据，认证后可原位执行，不必将完整 SPE 搬入 SRAM。SRAM 仍用于栈、密码运算及可信状态。SEC 为受保护资产及外设的逻辑组合，不表示强制合并为同一 IP。各箭头为访问或控制关系，保护可分布在 CPU、互连及资源控制器。Debug 访问需遵守 R40_PSBG_BOOT，不得在 Trusted Boot 启用期间调试不可变 Bootloader。
+
+### 13.1.2 建议的硬件框图：从片外不可信 Flash 启动（对应 Figure 8）
+
+```mermaid
+flowchart TB
+    EXT["外部 Flash（候选镜像）"]
+    subgraph SOC["SoC"]
+        RST["Reset / Boot Control"]
+        DBG["Debug / Lifecycle Control"]
+        CPU["主 CPU：执行 ROM 启动代码及 SPE/NSPE"]
+        RST -->|"复位入口与控制"| CPU
+        DBG -->|"受控 CPU 调试"| CPU
+        CPU <-->|"取指与数据访问"| BUS["系统互连与安全访问控制"]
+        DBG -->|"如具备系统总线访问：受控事务"| BUS
+        DMA["DMA / 其他 Bus Master"] -->|"受限事务"| BUS
+        BUS <-->|"取指"| ROM["Boot ROM / 锁定 eFlash"]
+        BUS <-->|"受保护读写"| RAM["Trusted SRAM"]
+        BUS <-->|"存储访问"| FC["Flash Controller"]
+        BUS <-->|"受保护访问"| OTP["OTP / eFuse Controller"]
+        BUS <-->|"受保护访问"| NV["Anti-rollback NV State"]
+        BUS <-->|"可信外设访问"| PER["Entropy Source / Watchdog"]
+        BUS <-->|"可选辅助运算"| CR["Crypto Accelerator（可选）"]
+        OTP -->|"若 HUK 存于 OTP：受控使用"| KEY["HUK / Key Access Control"]
+        BUS <-->|"可信软件受控使用秘密或派生密钥"| KEY
+        KEY -."可选内部密钥通路".-> CR
+        OTP -->|"生命周期配置示例"| DBG
+    end
+    FC <-->|"读写候选镜像"| EXT
+```
+
+**图解：**
+
+* 实线双向箭头表示逻辑数据/访问通路，并非规定 AXI 或 APB 接口；单向箭头表示复位、权限控制或密钥资产的逻辑供给方向；虚线表示可选通路。
+* 主 CPU 执行不可变启动代码，使用受保护的根公钥（或其摘要）建立认证链，依据受保护版本状态决定是否允许启动。
+* 系统互连及其访问控制保障 CPU、DMA、其他 Master 对 ROM、可信 SRAM 和安全外设的访问符合权限。图中的安全访问控制是分布式功能的逻辑汇总，并不要求一个中央防火墙。
+* 外部 Flash 中的镜像仅作为候选输入。SPE 必须在可信内存中认证并执行，不能直接从外部 Flash XIP；片外存储方案需为最终 SPE 可信副本规划空间；与 §13.1.1 的可信片内 XIP 不同。§4.1.2 对无可供安全变量使用的片上 NVM 作出特定描述，同时要求仅 SPE 可访问的片上防回滚状态；不能据此把易失 RAM 当作持久计数器，具体非易失实现需遵守 §3.10。
+* HUK 与 ROTPK 的用途和访问权限不同：ROTPK 是公开但必须防篡改的验证信任锚；HUK 是设备秘密，不能作为普通 NSPE 可读的寄存器。采用软件密码学时，可由受信任的软件通过图中受控接口使用必要秘密或派生密钥；并非所有平台均允许 CPU 直接读出原始 HUK。有专用密码引擎时也可采用内部密钥通路。HUK 是密钥资产，Key Access Control 是保护功能，图示合并仅为简化。图未限定必须支持 Key Ladder。
+* Baseline 的 Hash、签名验证、解密、Manifest 解析及版本比较可由 CPU 软件承担；密码学加速器可选。没有独立 Security Subsystem 不代表没有硬件信任根。
+
+## 13.2 建议的硬件 Block 清单及设计原因
+
+`[讨论理解]` 以下是按原文安全要求整理的建议清单，区分**需要满足的能力**与**是否需要独立硬件模块**，不应直接当作 RTL IP 采购清单。
+
+| 硬件 Block / 能力 | 主要职责及为什么需要 | 缺失或保护不足的后果 | PSG 依据与必要性 |
+| --- | --- | --- | --- |
+| Main CPU / Trusted Execution | 运行 Boot ROM 和后续可信固件；提供受保护执行环境 | 无法保证认证程序及其状态可信 | §2、§4.1；执行能力必需，独立安全 CPU 非必需 |
+| Boot ROM / Immutable Boot Storage | 复位后第一段不可被未授权修改的代码，建立根信任 | 可直接替换验签程序，后续安全机制失去意义 | §3.7、R20_PSBG_BOOT；不可变首阶段必需，ROM 可由永久锁定 eFlash 等实现 |
+| Reset & Boot Control | 确保合法复位入口；限制未授权修改启动地址；协调次级处理器启动 | 绕过 Boot ROM 或次级处理器提前执行未认证代码 | R60_PSBG_BOOT、R80_PSBG_EXEC；按平台适用，控制可集成在系统控制器 |
+| Trusted SRAM / Memory Protection | 保存待执行 SPE、副本、认证数据、栈及敏感临时状态 | 已验签镜像、验证数据被替换，或秘密泄漏 | R40_PSBG_EXEC、R10–R40_PSBG_STORAGE、§2.2；必须有可信执行与认证空间，不限定独立 SRAM IP |
+| Firmware Storage / Flash Controller | 提供候选固件，管理存储读取、更新和擦写 | 存储篡改或擦除影响启动；不可信镜像绝不能自动获得执行权 | §3.6.5、§4.1.1–4.1.2；固件存储能力必需，片内 eFlash 与片外 Flash 按架构选择 |
+| OTP / eFuse / Locked NVM | 保存不可变 ROTPK 或其摘要；可承载受控 HUK、生命周期配置等（按实现） | 可修改可信公钥、恢复错误安全状态或泄漏设备秘密 | R10/R20_PSBG_KEYS、§3.7；信任锚和 HUK 必需，独立 OTP Macro 不是唯一方案 |
+| HUK Storage & Key Access Control | 保护设备唯一秘密，满足设备绑定的密钥用途 | 设备秘密可被未授权软件取得，破坏设备绑定及秘密性 | R10_PSBG_KEYS、§3.6、§3.10；HUK 必需，独立 Key Manager/Key Vault 属实现选择 |
+| Anti-rollback NV Counter | 维护跨复位、掉电的最低允许安全版本；防降级和溢出 | 合法签名的旧漏洞固件或旧授权能够恢复 | R10–R70_PSBG_ROLLBACK；受保护计数状态必需，SPE 计数器至少支持 64 个值；不限定独立 Counter IP |
+| CPU Isolation / Security Attribution | 在共享资源的 SPE/NSPE 间阻断未授权的读写与控制 | NSPE 改写 SPE 或读取秘密，即使启动时已验签也不安全 | R85_PSBG_EXEC、§2.2；共享资源时必须正确隔离，可采用硬件权限控制或物理隔离 |
+| Bus / DMA Access Protection | 限制 DMA、外设和其他 Master 对安全地址区域访问 | DMA 绕过 CPU 权限，破坏认证数据和已验证代码 | R95_PSBG_EXEC、§3.6.4；启用已有 I/O 保护机制，并满足可信内存及防并发要求 |
+| Debug & Lifecycle Control | Trusted Boot 启用时禁止调试不可变启动程序；生产生命周期保护关键访问 | Debug 修改执行状态或内存，破坏认证过程 | R40_PSBG_BOOT、§3.7；保护能力必需，具体生命周期编码及 Debug Authentication 按平台设计 |
+| Entropy Source | 为需要随机数的密码学、安全服务提供熵 | 依赖随机性的机制不再具有预期安全性 | §4.1 最低硬件示例、§3.7；原文列出该功能，但未要求每次公钥验签都消耗真随机数 |
+| Watchdog | 处理启动挂起、更新试运行失败等，支持受控恢复 | 系统可能卡在启动或候选固件中，影响可用性 | §4.1 最低硬件示例、§3.10 启动测试示例；具体恢复策略由平台定义 |
+| Crypto Accelerator（Hash / ECC / RSA / AES 等） | 加速摘要、验签或解密，降低 CPU 运算开销 | 未配加速器不必然破坏安全，但可能延长启动时间 | §7.1.6 允许软件或硬件实现；§4.2 Assisted 用于卸载及资产保护；不是 Baseline 必需的独立 IP |
+| Cache Reset / Invalidation（若有 Cache） | 防止启动使用不可信或无效残留缓存状态 | 复位后不可信的旧状态影响执行 | R70_PSBG_BOOT；有 Cache 时硬件或不可变启动软件负责使用前失效 |
+| Protected Boot State Storage | 保存各镜像、配置和参数的密码学度量，限制访问 | 不可信软件伪造启动度量 | R10/R20/R60/R70/R80_PSBG_ATTEST、§3.11；受保护状态存储必需，可复用可信 SRAM/NVM 或安全子系统，无须独立 TPM |
+
+注意：熵源和 Watchdog 是 §4.1 明确列举的 Baseline 硬件示例，不应因没有对应独立 Rxx 规则就随意删除；应按完整威胁模型及平台配置判断实际需求。安全架构要求的是能力组合，不是每行必须采购一个独立 IP。
+
+## 13.3 系统互连为什么是安全架构的一部分？
+
+**建议的硬件框图：SoC 系统互连与访问保护**
+
+```mermaid
+flowchart TB
+    C["CPU：SPE / NSPE 访问上下文"]
+    D["DMA / 外设 Master"]
+    J["Debug 访问入口"]
+    G["安全访问控制：按发起者及目标资源授权"]
+    C -->|"CPU 请求"| G
+    D -->|"独立总线事务"| G
+    J -->|"受生命周期限制的访问"| G
+    G -->|"可信访问才允许"| S["ROM / Trusted SRAM / 安全配置"]
+    G -->|"按可信策略访问"| K["OTP / HUK / NV Counter"]
+    G -->|"普通访问按权限允许"| N["NSPE 内存及普通外设"]
+```
+
+图解：各箭头表示事务及许可后的目标访问。安全控制可以位于 CPU、互连、目标从设备及调试模块的多个位置；该图不是一个中央模块的 RTL 设计。
+
+`[示例]` CPU 将外部镜像复制到 Trusted SRAM，并已完成签名及摘要核对。如果 DMA 仍能写入该 SRAM，则 CPU 的 MPU 或安全执行模式不能单独保证已认证代码不被改变。权限、防并发和只读/执行保护必须在认证前建立，并持续到执行交接；NSPE 开始执行前应建立 SPE 所需的持续隔离。
+
+| 资源 | 早期可信启动 | NSPE 运行期间 |
+| --- | --- | --- |
+| 不可变 Boot ROM | CPU 可信取指；Trusted Boot 启用时禁止调试不可变 Bootloader（R40_PSBG_BOOT） | 不可改写；对该 Bootloader 的禁止调试要求在 Trusted Boot 启用时仍然有效，其他调试权限按生命周期策略决定 |
+| Trusted SRAM | 可信代码装载、认证及处理；屏蔽不可信 Master | SPE 访问；NSPE 不得未授权访问 |
+| ROTPK / Hash | 受信启动读取；不可修改 | 不要求保密，但必须保持不可变 |
+| HUK / 版本状态 | 可信主体按用途访问，版本按规则更新 | 拒绝普通 NSPE 访问秘密或降低版本 |
+| 外部 Flash | 读取不可信候选 | 可按产品更新策略写入；不得因此允许未认证 SPE 执行 |
+
+## 13.4 Assisted：被动 Security Subsystem
+
+**建议的硬件框图：Passive Assisted SoC**
+
+```mermaid
+flowchart TB
+    subgraph HOST["主 SoC / 主 CPU 域"]
+        RC["Reset / Debug Control"] --> CPU["主 CPU"]
+        CPU <-->|"取指及数据"| B["系统互连 / 安全访问控制"]
+        B <-->|"不可变代码取指"| ROM["Boot ROM / 锁定 eFlash"]
+        B <-->|"访问"| T["Trusted RAM / Boot State"]
+        B <-->|"读取镜像"| F["候选固件存储"]
+        B <-->|"请求与受保护结果"| IF["Security Subsystem Interface"]
+    end
+    IF <-->|"受保护接口"| SIF
+    subgraph SS["被动 Security Subsystem"]
+        SIF["命令接口 / 访问检查"] <-->|"内部操作"| ENG["认证 / 密码学处理"]
+        ENG <-->|"受控访问"| K["ROTPK / HUK 等安全资产"]
+        ENG <-->|"按实现访问"| NV["受保护持久状态（可选承载位置）"]
+    end
+```
+
+图解：主 CPU 先启动，向 Security Subsystem 发起认证或密码运算请求；子系统保护安全资产并返回与请求和对象绑定的结果。在 Figure 9 的示例中，子系统认证 Manifest，主 CPU 核对实际镜像摘要并继续启动。子系统可以是可信外设、安全元件或具备处理器的独立模块，不必一定有第二颗 CPU。双向箭头为逻辑接口，不指定邮箱、MMIO、SPI 等协议。
+
+`[原文说明：正文强制约束]` §4.2.1：若安全模块在 SoC 外部，装配时必须进行密码学配对，并使用配对建立的密钥加密暴露总线的通信。
+
+`[讨论理解]` 还应按安全目标保护认证结果、事务边界及状态一致性，不能把普通接口返回的一个成功位直接视为充分安全证据。
+
+## 13.5 Assisted：主导启动的片上 Security Subsystem
+
+**建议的硬件框图：主导启动的 On-chip Assisted SoC**
+
+```mermaid
+flowchart TB
+    subgraph SS["片上安全子系统"]
+        SR["Security Boot ROM：不可变代码存储"]
+        SC["Security CPU（硬件示例）"]
+        SC <-->|"取指与数据"| SB["Security Interconnect / Access Control"]
+        SB <-->|"取指"| SR
+        SB <-->|"装载、取指与数据"| SM["Trusted SRAM / Boot State"]
+        SB <-->|"受控访问"| K["ROTPK / HUK / 安全密钥"]
+        SB <-->|"受控版本状态"| N["SPE Anti-rollback NV Counter"]
+        SB <-->|"可选运算请求与结果"| CR["Crypto Accelerator（可选）"]
+        FW["Security Firmware（软件，若有）"]
+        SC -. "认证后执行" .-> FW
+    end
+    SC -->|"控制主 CPU 释放"| RC["SoC Reset / Boot Control"]
+    RC -->|"成功后允许启动"| MC["Main CPU"]
+    D["候选固件存储"] -->|"提供初始 SPE 镜像"| SC
+    SC -->|"认证并保护初始执行内容"| TM["主 CPU 可信执行存储"]
+    TM -->|"取指"| MC
+    MC <-->|"受保护通信，可选后续服务"| SC
+```
+
+图解：实线表示逻辑访问、数据和启动控制；虚线表示软件执行关系，Crypto Accelerator 是可选硬件。Security CPU 是硬件；Security Boot ROM 是不可变代码存储；Security Firmware 是经认证后由该 CPU 执行的软件（不是一个硬件 Block），实际存放于受保护的执行存储。Security CPU 执行自身 Boot ROM 的指令并完成其可更新固件（若有）的验证；随后执行初始 SPE 的认证，并由 Reset / Boot Control 在认证和保护条件满足后释放主 CPU。主 CPU 可以有自己的不可变 Bootloader（Figure 10 的可选阶段，本图未独立绘出）；具体存储装载机制由实现定义。安全子系统的可更新固件也在信任链和度量范围内。本图以 Security CPU 为示例，不限定安全子系统的处理器形式；§4.2.2 原文示例包括 SCP、MCP、Secure Enclave 等，并非规定处理器 ISA。
+
+与 Passive 相比，该架构最关键的新增硬件关系是**安全子系统到主 CPU 的启动控制通路**。如果主 CPU 能在认证失败时自行解除等待状态，该架构的初始准入边界便不能成立。
+
+| 比较项 | Baseline | Passive Assisted | 主导启动的 On-chip Assisted |
+| --- | --- | --- | --- |
+| 不可变启动入口 | 主 CPU Boot ROM | 主 CPU Boot ROM | 安全子系统不可变入口；主 CPU ROM 可选 |
+| 初始镜像认证 | 主 CPU | 主 CPU 与安全模块分工 | 安全子系统主导 |
+| 安全资产 | 可信 SoC 存储及访问保护 | 安全子系统 | 安全子系统 |
+| 密码运算 | CPU 软件，可选硬件加速 | 子系统承担部分运算 | 子系统承担初始认证所需运算 |
+| 主 CPU 释放权 | 可信复位入口和启动软件 | 不必交给子系统 | 子系统控制初始放行 |
+| 独立安全处理器 | 非必需 | 非必需 | 需要独立可信启动控制能力；具体实现由平台选定 |
+
+## 13.6 Secure Boot 各阶段如何调用硬件？
+
+| 阶段 | 软件负责 | 硬件负责 |
+| --- | --- | --- |
+| Reset 到可信入口 | 最早启动代码初始化和检查 | Reset/Boot Control、不可变存储确保可信入口；若不可变 Bootloader 使用 Cache，必须在使用前由硬件或不可变 Bootloader 完成 Invalidate（失效处理，R70_PSBG_BOOT），并按 R40_PSBG_BOOT 禁止调试不可变 Bootloader（Trusted Boot 启用时） |
+| 建立可信环境 | 配置权限、处理器状态、可信内存及中断策略 | CPU、安全互连、内存保护、DMA/Debug 控制落实权限 |
+| 读取候选固件 | 存储驱动、边界检查、镜像装载 | Flash Controller 提供数据，Trusted SRAM / 可信片上存储承载认证对象 |
+| 根信任及认证 | 解析 Manifest、公钥授权、验签和摘要检查；可调用硬件辅助 | OTP/可信根存储防篡改，CPU 或密码模块提供计算 |
+| 防回滚 | 核对已认证安全版本，遵循安全提交策略 | 持久版本状态防未授权下降并保持掉电后的状态 |
+| 度量与交接 | 保存度量、清理必要秘密、成功后转交执行 | 可信状态存储、隔离和执行许可继续保护；次级 CPU 按规则释放 |
+| 运行及更新 | 接收候选镜像、认证、安装、恢复与版本提交 | 受保护持久存储、访问控制及必要的复位/Watchdog 支持 |
+
+**结论：** Secure Boot 的硬件基础可以归纳为不可变入口、受保护的信任锚和设备秘密、可信执行存储、持久防回滚状态、资源访问及启动控制、受保护的度量状态。密码学算法本身可以软件实现；独立 HSM、安全核、TPM、专用 AES/RSA/ECC IP 或 Key Ladder 都不是 PSG 对每种 SoC 强制规定的固定模块。具体 Block 划分必须根据威胁模型、所选架构、启动时延、存储与安全服务需求确定。
+
+# 14. eFlash、Unlocking 与生命周期
+
+## 14.1 为什么片上 eFlash 也可能不可信？
 
 原文 §5（pp.37–38）指出可通过编程器轻易改写的片上 Flash 同样属于不可信存储。关键是配置寄存器必须能够阻止不可信应用解除保护。
 
@@ -803,11 +1017,11 @@ flowchart TB
 | --- | --- | --- |
 | Internal Protection | 防止 Bootloader 等安全区域（及防回滚状态区）被应用或调试器写入 | 若应用能解除保护则不安全 |
 | External Protection | 防止外部工具访问 Flash 内容 | 不一定防止内部应用攻击 |
-| Disable Mass Erase | 禁止通过全片擦除解除保护（防恢复旧固件或重置防回滚计数器） | 可能失去返修/重新编程能力，必须评估生命周期 |
+| Disable Mass Erase | 禁止触发全片擦除；与内外部保护结合，阻止手工重新编程 | 若允许并触发 Mass Erase，系统代码、秘密与数据均被擦除；原文 §5 将该过程视为安全生命周期结束，而非普通更新或无条件恢复原身份 |
 
 `[讨论理解]` 生产态 Read-out Protection 与启动代码/防回滚状态的 Write Protection 解决不同问题。只禁止外部读取不能代替禁止写入；允许完整擦除并重新配置的系统，需要明确秘密如何失效、设备原有身份怎样处理，以及如何防止通过全片擦除把防回滚状态重置回初始值（呼应 `R70_PSBG_ROLLBACK`）。具体生产/测试/返修方案超出 PSG 本文的完整定义范围。
 
-## 13.2 为什么 §3.8 允许 NSPE Unlock？
+## 14.2 为什么 §3.8 允许 NSPE Unlock？
 
 `[规范要求：R80_PSBG_MANIFEST]` 原文允许在 NSPE 公钥或 NSPE 镜像 Hash 经认证且为零的指定情形，不要求认证 NSPE 镜像。
 
@@ -815,15 +1029,15 @@ flowchart TB
 
 这个机制允许授权方管理普通软件开放性，但 SPE 的可信功能和秘密必须仍受到隔离。NSPE 是否已认证可能影响可信服务的访问政策，并应考虑纳入启动度量状态。不能把此例外推广成允许任意跳过 SPE 或 Boot ROM 的认证。
 
-# 14. Update Process：如何在更新中保留信任链？
+# 15. Update Process：如何在更新中保留信任链？
 
 原文 §8（pp.41–42）与 `R70_PSBG_EXEC`、`R60_PSBG_ROLLBACK`。
 
-## 14.1 为什么更新服务器不是可信根？
+## 15.1 为什么更新服务器不是可信根？
 
 `[讨论理解]` 服务器负责分发固件，并不是芯片最终确认固件是否合法的依据。即使传输经过网关、缓存或其他分发节点，设备仍应基于本地可信授权关系认证 Manifest、镜像和更新策略。通信加密、服务器认证可以作为传输层纵深防御措施，但不能取代固件本身的授权检查。
 
-## 14.2 为什么验签成功不一定允许更新？
+## 15.2 为什么验签成功不一定允许更新？
 
 `[原文说明：§8，pp.41–42]` 更新授权策略还可以考虑：
 
@@ -837,7 +1051,7 @@ flowchart TB
 
 `[讨论理解]` 签名数学上有效不等于安装获得授权。电量不足、设备不匹配等都可以使更新被拒绝或推迟。
 
-## 14.3 A/B 更新的典型理解
+## 15.3 A/B 更新的典型理解
 
 * **`[规范要求：R70_PSBG_EXEC, R60_PSBG_ROLLBACK]`（强制规则）：** 更新过程必须具备原子性（失败时能恢复先前有效状态或进入受控安全恢复），且已认证的更高安全版本最终必须推进防回滚计数器；原文允许分阶段更新时先测试后提交。
 * **`[示例 / 工程推演]`（参考状态机）：** 原文讨论了保留已知可用镜像的双 Slot 方式，但并未规定固定的寄存器协议或持久化格式。下图是根据上述原子更新与防回滚规则构造的参考状态机：
@@ -857,7 +1071,7 @@ flowchart TB
 
 `[讨论理解]` 每个擦写、状态记录和版本提交边界都应考虑掉电撕裂。全片擦除、下载中断、旧证书、旧固件和错误产品更新均不能绕过启动信任链。
 
-# 15. Cryptographic Algorithms：本文为什么讨论算法选型？
+# 16. Cryptographic Algorithms：本文为什么讨论算法选型？
 
 原文 §7（pp.40–41）总体为**信息性章节**，但不能把正文明确的 `must` 措辞弱化为推荐。具体算法选型须结合当时版本、适用安全配置及威胁模型。
 
@@ -872,7 +1086,7 @@ flowchart TB
 
 `[讨论理解]` 原文允许专用硬件加速或完全软件实现。对于固件认证，设备主要执行验签，签名一般在离线环境完成，不能只看签名性能来决定设备侧设计。原文不要求固定采用 RSA/ECC 加速器，也不定义具体硬件接口。
 
-## 15.1 Appendix A/B：两类 Manifest 格式示例
+## 16.1 Appendix A/B：两类 Manifest 格式示例
 
 `[原文说明：Appendix A/B，pp.42–43，Table 3/4]` 原文给出不同约束设备的格式映射，而非统一二进制结构。
 
@@ -889,7 +1103,7 @@ Appendix A 引用当时的 IETF SUIT Manifest 草案，面向资源受限设备�
 
 `[讨论理解]` 两类格式均须满足原文的安全语义、签名覆盖、解析边界及版本与产品策略；实际取舍涉及互操作、ROM 大小与解析复杂度。内容证书用于认证镜像元数据，不等同于 §6 的客户公钥授权 Key Certificate。
 
-# 16. Appendix C 如何用于设计评审？
+# 17. Appendix C 如何用于设计评审？
 
 原文 §1.3 明确：合规不是声明用了 Boot ROM 或签名算法，而是以设计证据评估全部适用规则；不适用项或替代措施必须有威胁模型依据。下表是我们讨论的需求—原因—测试追溯模板，不是某产品验证结果。
 
@@ -909,7 +1123,7 @@ Appendix A 引用当时的 IETF SUIT Manifest 草案，面向资源受限设备�
 
 **原文勘误提示：** Appendix C 在 Delegation 最后一行重复写成 `R10_PSBG_DELEGATION`，但 §6.1.1 正文明确给出 `R20_PSBG_DELEGATION`（Key Certificate Version 的回滚检查）；本文按正文区分二者。
 
-# 17. 我们的讨论结论与理解纠正
+# 18. 我们的讨论结论与理解纠正
 
 | 讨论中的问题 | 现在的理解 |
 | --- | --- |
